@@ -16,7 +16,7 @@ connectDB();
 // Serve assets folder statically
 app.use('/assets', express.static(path.resolve(__dirname, 'public/assets')));
 
-const BACKEND_BASE_URL = process.env.BACKEND_BASE_URL || "http://localhost:5000";
+const BACKEND_BASE_URL = process.env.BACKEND_BASE_URL || "https://diginoribackend.onrender.com";
 
 // Section 1 cards endpoint
 app.get('/api/section1-cards', (req, res) => {
@@ -313,6 +313,40 @@ app.get('/api/gita', (req, res) => {
       res.status(500).json({ error: 'Failed to read Gita data' });
     });
 });
+
+// New Gallery folders list endpoint - lists subfolders inside public/assets/gallery
+app.get('/api/gallery/folders', (req, res) => {
+  const galleryRoot = path.resolve(__dirname, 'public/assets/gallery');
+
+  fs.readdir(galleryRoot, { withFileTypes: true }, (err, files) => {
+    if (err) {
+      console.error("Error reading gallery root folder:", err);
+      return res.status(500).json({ error: 'Failed to read gallery folders' });
+    }
+    // Only directories
+    const folders = files.filter(dirent => dirent.isDirectory()).map(dirent => dirent.name);
+    res.json(folders);
+  });
+});
+
+// New Gallery images list endpoint - lists image files within a folder
+app.get('/api/gallery/folder/:folderName', (req, res) => {
+  const folderName = req.params.folderName;
+  const folderPath = path.resolve(__dirname, 'public/assets/gallery', folderName);
+
+  fs.readdir(folderPath, { withFileTypes: true }, (err, files) => {
+    if (err) {
+      console.error("Error reading gallery folder:", err);
+      return res.status(500).json({ error: 'Failed to read gallery images' });
+    }
+    // Only image files (basic extensions filter)
+    const images = files
+      .filter(dirent => dirent.isFile() && /\.(jpg|jpeg|png|gif|bmp|webp)$/i.test(dirent.name))
+      .map(dirent => `${BACKEND_BASE_URL}/assets/gallery/${folderName}/${dirent.name}`);
+    res.json(images);
+  });
+});
+
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Backend API running on port ${PORT}`));
